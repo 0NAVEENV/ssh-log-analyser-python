@@ -1,0 +1,733 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SSH Security Log Analyzer</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+
+  <style>
+    :root {
+      --ink-black: #020314ff;
+      --electric-indigo: #5932e6ff;
+      --blue-violet: #8632e6ff;
+      --hyper-magenta: #b332e6ff;
+      --neon-violet: #e032e6ff;
+
+      --surface: rgba(15, 12, 36, 0.68);
+      --glass-border: rgba(179, 50, 230, 0.28);
+      --surface-hover: rgba(89, 50, 230, 0.16);
+      --border: rgba(134, 50, 230, 0.25);
+      --text: #f3f1ff;
+      --muted: #a6a1c4;
+
+      --high: #ff4d8d;
+      --high-bg: rgba(255, 77, 141, 0.15);
+      --susp: #fbbf24;
+      --susp-bg: rgba(251, 191, 36, 0.14);
+      --normal: #34d399;
+      --normal-bg: rgba(52, 211, 153, 0.14);
+
+      --font-display: 'Space Grotesk', sans-serif;
+      --font-body: 'Inter', system-ui, sans-serif;
+      --font-mono: 'JetBrains Mono', monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      font-family: var(--font-body);
+      background-color: var(--ink-black);
+      color: var(--text);
+      line-height: 1.6;
+      min-height: 100vh;
+      overflow-x: hidden;
+      position: relative;
+      padding: 2rem 1rem 4rem;
+    }
+
+    .bg-orb {
+      position: fixed;
+      border-radius: 50%;
+      filter: blur(110px);
+      z-index: -1;
+      opacity: 0.42;
+      pointer-events: none;
+      animation: floatOrb 10s ease-in-out infinite alternate;
+    }
+
+    .orb-1 {
+      width: 380px;
+      height: 380px;
+      background: var(--electric-indigo);
+      top: -90px;
+      left: -80px;
+    }
+
+    .orb-2 {
+      width: 400px;
+      height: 400px;
+      background: var(--neon-violet);
+      bottom: 2%;
+      right: -110px;
+      opacity: 0.34;
+      animation-delay: -4s;
+    }
+
+    .orb-3 {
+      width: 280px;
+      height: 280px;
+      background: var(--hyper-magenta);
+      top: 42%;
+      left: 52%;
+      opacity: 0.22;
+      animation-delay: -2s;
+    }
+
+    header,
+    main {
+      max-width: 920px;
+      margin: 0 auto;
+    }
+
+    .hero {
+      background: linear-gradient(145deg, rgba(89, 50, 230, 0.12), rgba(224, 50, 230, 0.06));
+      -webkit-backdrop-filter: blur(20px);
+      backdrop-filter: blur(20px);
+      border: 1px solid var(--glass-border);
+      border-radius: 20px;
+      padding: 3.25rem 2rem;
+      text-align: center;
+      margin-bottom: 2rem;
+      box-shadow: 0 24px 60px rgba(2, 3, 20, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      animation: fadeSlideUp 0.7s ease-out both;
+    }
+
+    .hero-badge {
+      display: inline-block;
+      padding: 0.35rem 0.95rem;
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      font-weight: 600;
+      letter-spacing: 1.2px;
+      text-transform: uppercase;
+      color: var(--neon-violet);
+      background: rgba(224, 50, 230, 0.12);
+      border: 1px solid rgba(224, 50, 230, 0.35);
+      border-radius: 999px;
+      margin-bottom: 1.15rem;
+    }
+
+    .hero h1 {
+      font-family: var(--font-display);
+      font-size: clamp(2rem, 4.5vw, 3rem);
+      font-weight: 700;
+      line-height: 1.15;
+      letter-spacing: -0.02em;
+      margin-bottom: 0.9rem;
+      background: linear-gradient(135deg, #ffffff 15%, var(--blue-violet) 60%, var(--neon-violet) 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+      color: transparent;
+    }
+
+    .hero p {
+      color: var(--muted);
+      max-width: 600px;
+      margin: 0 auto 1.75rem;
+      font-size: 0.98rem;
+    }
+
+    .hero-cta {
+      display: inline-block;
+      padding: 0.8rem 1.75rem;
+      background: linear-gradient(135deg, var(--electric-indigo), var(--hyper-magenta));
+      color: #ffffff;
+      font-family: var(--font-display);
+      font-weight: 600;
+      font-size: 0.95rem;
+      letter-spacing: 0.3px;
+      text-decoration: none;
+      border-radius: 10px;
+      box-shadow: 0 8px 25px rgba(89, 50, 230, 0.4);
+      transition: transform 0.2s ease, box-shadow 0.2s ease, filter 0.2s ease;
+    }
+
+    .hero-cta:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 12px 32px rgba(224, 50, 230, 0.45);
+      filter: brightness(1.08);
+    }
+
+    section {
+      background: var(--surface);
+      -webkit-backdrop-filter: blur(16px);
+      backdrop-filter: blur(16px);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 1.65rem;
+      margin-bottom: 1.5rem;
+      box-shadow: 0 12px 35px rgba(2, 3, 20, 0.5);
+      animation: fadeSlideUp 0.7s ease-out both;
+    }
+
+    section:nth-of-type(1) { animation-delay: 0.1s; }
+    section:nth-of-type(2) { animation-delay: 0.2s; }
+    section:nth-of-type(3) { animation-delay: 0.3s; }
+
+    h2 {
+      font-family: var(--font-display);
+      font-size: 1.2rem;
+      font-weight: 600;
+      margin-bottom: 1.1rem;
+      color: var(--text);
+      letter-spacing: -0.01em;
+    }
+
+    label {
+      font-size: 0.88rem;
+      font-weight: 500;
+      color: var(--muted);
+      margin-right: 0.5rem;
+    }
+
+    .input-block {
+      margin-top: 1.1rem;
+    }
+
+    .controls-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 1.25rem;
+      margin-top: 1.1rem;
+    }
+
+    input[type="file"] {
+      color: var(--muted);
+      font-size: 0.88rem;
+      font-family: var(--font-body);
+    }
+
+    input[type="file"]::file-selector-button {
+      background: rgba(89, 50, 230, 0.18);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.45rem 0.95rem;
+      margin-right: 0.75rem;
+      font-family: var(--font-body);
+      font-weight: 500;
+      cursor: pointer;
+      transition: border-color 0.2s, background-color 0.2s, transform 0.2s;
+    }
+
+    input[type="file"]::file-selector-button:hover {
+      border-color: var(--neon-violet);
+      background: rgba(179, 50, 230, 0.25);
+      transform: translateY(-1px);
+    }
+
+    textarea {
+      width: 100%;
+      margin-top: 0.5rem;
+      padding: 0.95rem;
+      background-color: rgba(2, 3, 20, 0.8);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-family: var(--font-mono);
+      font-size: 0.85rem;
+      resize: vertical;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+
+    textarea:focus,
+    input[type="number"]:focus {
+      outline: none;
+      border-color: var(--hyper-magenta);
+      box-shadow: 0 0 0 3px rgba(179, 50, 230, 0.2);
+    }
+
+    input[type="number"] {
+      width: 78px;
+      padding: 0.45rem 0.6rem;
+      background-color: rgba(2, 3, 20, 0.8);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-family: var(--font-mono);
+      font-size: 0.88rem;
+    }
+
+    .btn-group {
+      margin-top: 1.35rem;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.8rem;
+    }
+
+    button {
+      padding: 0.7rem 1.4rem;
+      border-radius: 9px;
+      border: none;
+      font-family: var(--font-display);
+      font-size: 0.94rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease, opacity 0.2s ease, filter 0.2s ease;
+    }
+
+    button:active:not(:disabled) {
+      transform: scale(0.98);
+    }
+
+    #analyzeBtn {
+      background: linear-gradient(135deg, var(--electric-indigo), var(--blue-violet), var(--hyper-magenta));
+      color: #ffffff;
+      box-shadow: 0 6px 20px rgba(134, 50, 230, 0.35);
+    }
+
+    #analyzeBtn:hover:not(:disabled) {
+      transform: translateY(-1px);
+      box-shadow: 0 10px 26px rgba(224, 50, 230, 0.42);
+      filter: brightness(1.08);
+    }
+
+    #analyzeBtn:disabled {
+      opacity: 0.6;
+      cursor: wait;
+    }
+
+    #downloadBtn {
+      background-color: transparent;
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    #downloadBtn:hover:not(:disabled) {
+      border-color: var(--neon-violet);
+      color: var(--neon-violet);
+      transform: translateY(-1px);
+    }
+
+    #downloadBtn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    .loader-container {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.9rem;
+      background: rgba(89, 50, 230, 0.12);
+      -webkit-backdrop-filter: blur(14px);
+      backdrop-filter: blur(14px);
+      border: 1px solid var(--hyper-magenta);
+      border-radius: 12px;
+      padding: 1.2rem;
+      margin-bottom: 1.5rem;
+      color: var(--neon-violet);
+      font-size: 0.9rem;
+      font-family: var(--font-mono);
+      box-shadow: 0 0 25px rgba(179, 50, 230, 0.2);
+      animation: fadeSlideUp 0.3s ease-out both;
+    }
+
+    .loader-container[hidden] {
+      display: none;
+    }
+
+    .spinner {
+      width: 22px;
+      height: 22px;
+      border: 3px solid rgba(134, 50, 230, 0.25);
+      border-top-color: var(--neon-violet);
+      border-radius: 50%;
+      animation: spin 0.75s linear infinite;
+    }
+
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 1rem;
+    }
+
+    .summary-grid h2 {
+      grid-column: 1 / -1;
+      margin-bottom: 0.25rem;
+    }
+
+    .stat-card {
+      background-color: rgba(2, 3, 20, 0.65);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.1rem 1.25rem;
+      color: var(--muted);
+      font-size: 0.84rem;
+      font-weight: 500;
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+      transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .stat-card:hover {
+      transform: translateY(-3px);
+      border-color: var(--hyper-magenta);
+      box-shadow: 0 8px 24px rgba(134, 50, 230, 0.2);
+    }
+
+    .stat-card span {
+      font-family: var(--font-display);
+      font-size: 1.95rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    #flaggedIps {
+      color: var(--neon-violet);
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    th,
+    td {
+      text-align: left;
+      padding: 0.9rem 1rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    th {
+      font-family: var(--font-mono);
+      color: var(--muted);
+      font-size: 0.76rem;
+      letter-spacing: 0.9px;
+      background-color: rgba(2, 3, 20, 0.7);
+    }
+
+    tbody tr {
+      transition: background-color 0.2s ease;
+    }
+
+    tbody tr:hover {
+      background-color: var(--surface-hover);
+    }
+
+    tbody td:first-child {
+      font-family: var(--font-mono);
+      font-weight: 500;
+      color: #c4b5fd;
+    }
+
+    tbody td:nth-child(2) {
+      font-family: var(--font-mono);
+      font-weight: 600;
+    }
+
+    .empty-row td {
+      text-align: center;
+      color: var(--muted);
+      font-family: var(--font-body);
+      padding: 1.5rem 1rem;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 0.28rem 0.7rem;
+      border-radius: 999px;
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      font-weight: 600;
+      letter-spacing: 0.4px;
+    }
+
+    .badge-high {
+      color: var(--high);
+      background: var(--high-bg);
+      border: 1px solid rgba(255, 77, 141, 0.3);
+    }
+
+    .badge-susp {
+      color: var(--susp);
+      background: var(--susp-bg);
+      border: 1px solid rgba(251, 191, 36, 0.3);
+    }
+
+    .badge-normal {
+      color: var(--normal);
+      background: var(--normal-bg);
+      border: 1px solid rgba(52, 211, 153, 0.3);
+    }
+
+    @keyframes fadeSlideUp {
+      from {
+        opacity: 0;
+        transform: translateY(18px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    @keyframes floatOrb {
+      from {
+        transform: translate(0, 0) scale(1);
+      }
+      to {
+        transform: translate(28px, 36px) scale(1.08);
+      }
+    }
+
+    @keyframes spin {
+      to {
+        transform: rotate(360deg);
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="bg-orb orb-1"></div>
+  <div class="bg-orb orb-2"></div>
+  <div class="bg-orb orb-3"></div>
+
+  <header class="hero">
+    <span class="hero-badge">Client-Side SOC Utility</span>
+    <h1>SSH Security Log Analyzer</h1>
+    <p>Upload or paste server authentication logs to detect brute-force patterns, rank suspicious IPv4 addresses, and export clean reports—100% locally in your browser.</p>
+    <a href="#analyzer" class="hero-cta">Start Scanning</a>
+  </header>
+
+  <main>
+    <section id="analyzer">
+      <h2>1. Input Log</h2>
+
+      <div>
+        <label for="logFile">Upload Log File (.log / .txt):</label>
+        <input type="file" id="logFile" accept=".log,.txt">
+      </div>
+
+      <div class="input-block">
+        <label for="logInput">Or Paste Raw Log Text:</label>
+        <textarea id="logInput" rows="8" placeholder="Paste SSH auth log lines here..."></textarea>
+      </div>
+
+      <div class="controls-row">
+        <div>
+          <label for="highThreshold">High Risk Threshold:</label>
+          <input type="number" id="highThreshold" value="5" min="1">
+        </div>
+        <div>
+          <label for="suspThreshold">Suspicious Threshold:</label>
+          <input type="number" id="suspThreshold" value="3" min="1">
+        </div>
+      </div>
+
+      <div class="btn-group">
+        <button id="analyzeBtn" type="button">Analyze Log</button>
+        <button id="downloadBtn" type="button" disabled>Download report.txt</button>
+      </div>
+    </section>
+
+    <div id="loader" class="loader-container" hidden>
+      <div class="spinner"></div>
+      <p>Scanning logs for failed attempts...</p>
+    </div>
+
+    <section class="summary-grid">
+      <h2>2. Summary</h2>
+      <div class="stat-card">
+        Total Failed Attempts
+        <span id="totalAttempts">0</span>
+      </div>
+      <div class="stat-card">
+        Unique IPs
+        <span id="uniqueIps">0</span>
+      </div>
+      <div class="stat-card">
+        Flagged IPs
+        <span id="flaggedIps">0</span>
+      </div>
+    </section>
+
+    <section>
+      <h2>3. Results</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>IP ADDRESS</th>
+              <th>ATTEMPTS</th>
+              <th>STATUS</th>
+            </tr>
+          </thead>
+          <tbody id="resultsBody">
+            <tr class="empty-row">
+              <td colspan="3">No logs scanned yet. Upload a file or paste log lines above.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const logFileInput = document.getElementById("logFile");
+    const logInput = document.getElementById("logInput");
+    const highThresholdInput = document.getElementById("highThreshold");
+    const suspThresholdInput = document.getElementById("suspThreshold");
+    const analyzeBtn = document.getElementById("analyzeBtn");
+    const downloadBtn = document.getElementById("downloadBtn");
+    const loader = document.getElementById("loader");
+
+    const totalAttemptsEl = document.getElementById("totalAttempts");
+    const uniqueIpsEl = document.getElementById("uniqueIps");
+    const flaggedIpsEl = document.getElementById("flaggedIps");
+    const resultsBody = document.getElementById("resultsBody");
+
+    const IP_PATTERN = /\b(?:\d{1,3}\.){3}\d{1,3}\b/;
+    let latestReportText = "";
+
+    logFileInput.addEventListener("change", (event) => {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        logInput.value = e.target.result;
+      };
+      reader.readAsText(file);
+    });
+
+    analyzeBtn.addEventListener("click", () => {
+      const logText = logInput.value;
+      const highThreshold = Math.max(1, parseInt(highThresholdInput.value, 10) || 5);
+      const suspThreshold = Math.max(1, parseInt(suspThresholdInput.value, 10) || 3);
+
+      if (!logText.trim()) {
+        alert("Please upload a log file or paste some log text first.");
+        return;
+      }
+
+      loader.hidden = false;
+      analyzeBtn.disabled = true;
+
+      setTimeout(() => {
+        const failedCounts = {};
+        let totalFailed = 0;
+
+        logText.split(/\r?\n/).forEach((line) => {
+          if (line.includes("Failed password")) {
+            const match = line.match(IP_PATTERN);
+            if (match) {
+              const ip = match[0];
+              failedCounts[ip] = (failedCounts[ip] || 0) + 1;
+              totalFailed++;
+            }
+          }
+        });
+
+        const sortedIps = Object.entries(failedCounts).sort((a, b) => b[1] - a[1]);
+
+        resultsBody.innerHTML = "";
+        let flaggedCount = 0;
+
+        const reportLines = [
+          " ".repeat(15) + "SECURITY LOG REPORT",
+          "_".repeat(50),
+          `${"IP".padEnd(18)} ${"COUNT".padEnd(10)} STATUS`,
+        ];
+
+        if (sortedIps.length === 0) {
+          const emptyRow = document.createElement("tr");
+          emptyRow.className = "empty-row";
+          const emptyCell = document.createElement("td");
+          emptyCell.colSpan = 3;
+          emptyCell.textContent = "No failed password attempts found in the provided log.";
+          emptyRow.appendChild(emptyCell);
+          resultsBody.appendChild(emptyRow);
+        } else {
+          sortedIps.forEach(([ip, count]) => {
+            let status = "[NORMAL]";
+            let badgeClass = "badge-normal";
+
+            if (count >= highThreshold) {
+              status = "[HIGH RISK]";
+              badgeClass = "badge-high";
+              flaggedCount++;
+            } else if (count >= suspThreshold) {
+              status = "[SUSPICIOUS]";
+              badgeClass = "badge-susp";
+              flaggedCount++;
+            }
+
+            const row = document.createElement("tr");
+
+            const ipCell = document.createElement("td");
+            ipCell.textContent = ip;
+
+            const countCell = document.createElement("td");
+            countCell.textContent = count;
+
+            const statusCell = document.createElement("td");
+            const badge = document.createElement("span");
+            badge.className = `badge ${badgeClass}`;
+            badge.textContent = status;
+            statusCell.appendChild(badge);
+
+            row.appendChild(ipCell);
+            row.appendChild(countCell);
+            row.appendChild(statusCell);
+            resultsBody.appendChild(row);
+
+            reportLines.push(`${ip.padEnd(18)} ${String(count).padEnd(10)} ${status}`);
+          });
+        }
+
+        totalAttemptsEl.textContent = totalFailed;
+        uniqueIpsEl.textContent = sortedIps.length;
+        flaggedIpsEl.textContent = flaggedCount;
+
+        latestReportText = reportLines.join("\n");
+        downloadBtn.disabled = sortedIps.length === 0;
+
+        loader.hidden = true;
+        analyzeBtn.disabled = false;
+      }, 600);
+    });
+
+    downloadBtn.addEventListener("click", () => {
+      if (!latestReportText) return;
+
+      const blob = new Blob([latestReportText], { type: "text/plain" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "report.txt";
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+  </script>
+</body>
+</html>
